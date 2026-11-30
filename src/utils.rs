@@ -82,17 +82,7 @@ pub fn read_C_string(base: isize, rva: u32) -> &'static [u8] {
     &[0]
 }
 
-#[unsafe(no_mangle)]
-pub extern "C" fn memset(dest: *mut u8, value: i32, count: usize) -> *mut u8 {
-    unsafe {
-        for i in 0..count {
-            *(dest.add(i)) = value as u8;
-        }
-    }
-
-    dest
-}
-
+#[allow(suspicious_runtime_symbol_definitions)]
 #[unsafe(no_mangle)]
 pub extern "C" fn memcpy(dest: *mut u8, src: *const u8, size: usize) -> *mut u8 {
     unsafe {
@@ -104,6 +94,7 @@ pub extern "C" fn memcpy(dest: *mut u8, src: *const u8, size: usize) -> *mut u8 
     dest
 }
 
+#[allow(suspicious_runtime_symbol_definitions)]
 #[unsafe(no_mangle)]
 pub extern "C" fn memcmp(val1: *const u8, val2: *const u8, count: usize) -> i32 {
     unsafe {
@@ -117,9 +108,22 @@ pub extern "C" fn memcmp(val1: *const u8, val2: *const u8, count: usize) -> i32 
     0
 }
 
+#[allow(suspicious_runtime_symbol_definitions)]
 #[unsafe(no_mangle)]
 pub extern "C" fn strlen(pstr: *const i8) -> usize {
     let string = unsafe { core::ffi::CStr::from_ptr(pstr) };
 
     string.count_bytes()
+}
+
+#[allow(suspicious_runtime_symbol_definitions)]
+#[unsafe(no_mangle)]
+pub extern "C" fn memset(dest: *mut u8, value: i32, count: usize) -> *mut u8 {
+    unsafe {
+        for i in 0..count {
+            *(dest.add(i)) = value as u8;
+        }
+    }
+
+    dest
 }
