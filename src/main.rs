@@ -5,6 +5,7 @@
 #![allow(non_upper_case_globals)]
 
 use core::mem;
+pub use core::ptr::write_bytes as memset;
 
 use crate::defs::{
     DLL_PROCESS_ATTACH, DLL_PROCESS_DETACH, GETPROCADDRESS, IMAGE_DOS_HEADER, KERNEL32,
@@ -39,8 +40,6 @@ pub extern "C" fn ldrmain() -> i32 {
     let pe_to_load = ptr as *const IMAGE_DOS_HEADER;
 
     let peb = get_peb_addr() as *const PEB;
-    // let kernel32 = PE::initialize(find_module(peb, KERNEL32) as *const
-    // IMAGE_DOS_HEADER);
     let kernel32 = find_module(peb, KERNEL32) as *const IMAGE_DOS_HEADER;
     let virtual_alloc_ptr = find_export(kernel32, VIRTUALALLOC);
     let load_library_ptr = find_export(kernel32, LOADLIBRARY);
@@ -57,14 +56,10 @@ pub extern "C" fn ldrmain() -> i32 {
 
     let aop = get_aop(mapped_pe);
     let entry = mapped_pe as usize + aop;
-    // let call = unsafe { mem::transmute::<usize, extern "C" fn(usize, u32,
-    // usize) -> i32>(entry) };
-    let call = unsafe { mem::transmute::<usize, fn()>(entry) };
-    call();
-    return 0;
+    let call = unsafe { mem::transmute::<usize, extern "C" fn(usize, u32, usize) -> i32>(entry) };
 
-    // call(mapped_pe.base, DLL_PROCESS_ATTACH, 0);
-    // call(mapped_pe.base, DLL_PROCESS_DETACH, 0)
+    call(mapped_pe as usize, DLL_PROCESS_ATTACH, 0);
+    call(mapped_pe as usize, DLL_PROCESS_DETACH, 0)
 }
 
 #[cfg(debug_assertions)]

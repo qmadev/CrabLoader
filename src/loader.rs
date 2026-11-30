@@ -5,7 +5,7 @@ use core::ptr::null_mut;
 
 use crate::defs::*;
 use crate::utils::*;
-use crate::{call, containing_record, utils};
+use crate::{call, containing_record};
 
 pub fn find_module(peb: *const PEB, module: u64) -> isize {
     let mut p_modules = unsafe { (*(*peb).Ldr).InMemoryOrderModuleList.Flink };
@@ -73,17 +73,16 @@ pub fn remap_pe(
         ),
     };
 
-    utils::memset(mem as *mut u8, 0, image_size as usize);
-    utils::memcpy(mem as *mut u8, base as *const u8, headers_size as usize);
+    memset(mem as *mut u8, 0, image_size as usize);
+    memcpy(mem as *mut u8, base as *const u8, headers_size as usize);
 
     let sections = slice_from_raw_parts(
         (nt as usize + size_of::<IMAGE_NT_HEADERS64>()) as *const IMAGE_SECTION_HEADER,
         secnum,
     );
 
-    for i in 0..secnum {
-        let section = sections[i];
-        utils::memcpy(
+    for section in sections.iter().take(secnum) {
+        memcpy(
             (mem as usize + section.VirtualAddress as usize) as *mut u8,
             (base as usize + section.PointerToRawData as usize) as *const u8,
             section.SizeOfRawData as usize,
@@ -171,20 +170,20 @@ pub fn resolve_imports(
 
 pub fn get_nt(base: *const IMAGE_DOS_HEADER) -> *const IMAGE_NT_HEADERS64 {
     let dos = unsafe { *base };
-    return unsafe { base.byte_add(dos.e_lfanew as usize) } as *const IMAGE_NT_HEADERS64;
+    (unsafe { base.byte_add(dos.e_lfanew as usize) } as *const IMAGE_NT_HEADERS64)
 }
 
 pub fn get_optional(base: *const IMAGE_DOS_HEADER) -> *const IMAGE_OPTIONAL_HEADER64 {
     let nt = get_nt(base);
     let a = core::mem::offset_of!(IMAGE_NT_HEADERS64, OptionalHeader);
-    return unsafe { nt.byte_add(a) } as *const IMAGE_OPTIONAL_HEADER64;
+    (unsafe { nt.byte_add(a) } as *const IMAGE_OPTIONAL_HEADER64)
 }
 
 pub fn get_data_dir(base: *const IMAGE_DOS_HEADER, data_dir: usize) -> IMAGE_DATA_DIRECTORY {
     let p_optional = get_optional(base);
     let optional = unsafe { p_optional.read_unaligned() };
 
-    return optional.DataDirectory[data_dir];
+    optional.DataDirectory[data_dir]
 }
 
 pub fn get_number_of_sections(base: *const IMAGE_DOS_HEADER) -> usize {
@@ -254,9 +253,7 @@ pub fn execute_tls(base: *const IMAGE_DOS_HEADER) {
     };
 
     let tls_callbacks = tls.AddressOfCallBacks; // Pointer to array of tls callback functions
-    type image_tls_callback = extern "C" fn(*mut isize, u32, *mut c_void);
-
-    let mut callback = tls_callbacks as *const image_tls_callback;
+    let mut callback = tls_callbacks as *const FnImageTLSCallback;
     let mut base = base as isize;
 
     if tls_callbacks == 0 {
@@ -315,8 +312,7 @@ pub fn finalize_sections(base: *const IMAGE_DOS_HEADER, virtual_protect_ptr: *co
         number_of_sections,
     );
 
-    for i in 0..number_of_sections {
-        let section = sections[i];
+    for section in sections.iter().take(number_of_sections) {
         let executable = ((section.Characteristics & IMAGE_SCN_MEM_EXECUTE) != 0) as usize;
         let readable = ((section.Characteristics & IMAGE_SCN_MEM_READ) != 0) as usize;
         let writeable = ((section.Characteristics & IMAGE_SCN_MEM_WRITE) != 0) as usize;

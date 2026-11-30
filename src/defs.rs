@@ -76,6 +76,7 @@ pub type FnVirtualProtect = extern "C" fn(
     flnewprotect: u32,
     lpfloldprotect: *mut u32,
 ) -> bool;
+pub type FnImageTLSCallback = extern "C" fn(*mut isize, u32, *mut c_void);
 
 pub const PAGE_NOACCESS: PAGE_PROTECTION_FLAGS = 0x01;
 pub const PAGE_WRITECOPY: PAGE_PROTECTION_FLAGS = 0x08;
